@@ -42,12 +42,14 @@ const q={
  block:db.prepare("INSERT OR IGNORE INTO blocks(owner,blocked) VALUES(?,?)"),
  isBlocked:db.prepare("SELECT 1 FROM blocks WHERE owner=? AND blocked=?"),
 };
-app.set("trust proxy",Math.max(0,Math.min(3,Number(process.env.TRUST_PROXY||0))));
+const TRUST_PROXY_HOPS=Math.max(0,Math.min(3,Number(process.env.TRUST_PROXY||0)));
+app.set("trust proxy",TRUST_PROXY_HOPS);
 app.use(helmet({contentSecurityPolicy:{directives:{"default-src":["'self'"],"script-src":["'self'","https://cdn.socket.io"],"style-src":["'self'","'unsafe-inline'"],"img-src":["'self'","data:"],"connect-src":["'self'","ws:","wss:"],"object-src":["'none'"]}}}));
 app.use(express.json({limit:"12kb"}));
 app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
 const now=()=>Date.now();
-const ipHash=req=>crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(String(req.socket?.remoteAddress||"unknown")).digest("hex");
+const clientIp=req=>{const remote=req.socket?.remoteAddress||"unknown";if(!TRUST_PROXY_HOPS)return remote;const forwarded=String(req.headers?.["x-forwarded-for"]||"").split(",").map(x=>x.trim()).filter(Boolean);const chain=[...forwarded,remote];return chain[Math.max(0,chain.length-1-TRUST_PROXY_HOPS)]||remote};
+const ipHash=req=>crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(clientIp(req)).digest("hex");
 const sign=data=>crypto.createHmac("sha256",SECRET||"development-only").update(data).digest("hex");
 const safe=s=>String(s||"").replace(/[<>\u0000-\u001f]/g,"").trim();
 const tokenFor=(nick,age,gender,country)=>{const payload=Buffer.from(JSON.stringify({nick,age,gender,country,exp:now()+12*60*60*1000})).toString("base64url");return payload+"."+sign(payload)};
@@ -86,7 +88,7 @@ app.get("/api/health",(req,res)=>res.json({ok:true}));
 app.use((req,res)=>res.status(404).sendFile(path.join(__dirname,"public","404.html")));
 const online=new Map(),socketsByNick=new Map();
 function broadcastUsers(){io.emit("users",Array.from(online.values()).map(({nickname,room,gender,country})=>({nickname,room,gender,country})))}
-io.use((socket,next)=>{const u=verifyToken(socket.handshake.auth?.token);if(!u)return next(new Error("Please join again."));const hash=crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(socket.request.socket?.remoteAddress||"unknown").digest("hex");if(q.ban.get(hash,now()))return next(new Error("Temporarily banned."));socket.user=u;socket.ipHash=hash;next()});
+io.use((socket,next)=>{const u=verifyToken(socket.handshake.auth?.token);if(!u)return next(new Error("Please join again."));const hash=crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(clientIp(socket.request)).digest("hex");if(q.ban.get(hash,now()))return next(new Error("Temporarily banned."));socket.user=u;socket.ipHash=hash;next()});
 io.on("connection",socket=>{
  const u=socket.user;socket.nickname=u.nick;socket.join("Lobby");online.set(socket.id,{nickname:u.nick,room:"Lobby",gender:u.gender,country:u.country});socketsByNick.set(u.nick,{socket,ipHash:socket.ipHash});broadcastUsers();
  socket.emit("history",{room:"Lobby",messages:db.prepare("SELECT id,sender,body,created_at FROM messages WHERE room='Lobby' ORDER BY id DESC LIMIT 50").all().reverse()});
