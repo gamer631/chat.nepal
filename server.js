@@ -14,7 +14,7 @@ const PORT=Number(process.env.PORT||3000);
 const SECRET=process.env.SESSION_SECRET||"";
 const IP_SECRET=process.env.IP_HASH_SECRET||"";
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||"";
-if(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}\nif(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}
+if(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}
 const rooms=["Lobby","Friendship","Music","Movies","Gaming","Travel"];
 const dbPath=process.env.DB_PATH||path.join(__dirname,"data","chat.sqlite");
 require("fs").mkdirSync(path.dirname(dbPath),{recursive:true});
@@ -55,7 +55,8 @@ app.post("/api/guest",rate(12,60000),(req,res)=>{
  if(nick.length<2||nick.length>20||!/^[\p{L}\p{N}_ -]+$/u.test(nick))return res.status(400).json({error:"Choose a nickname of 2–20 letters, numbers, spaces, _ or -."});
  if(!["Woman","Man","Non-binary","Prefer not to say"].includes(gender)||country.length<2||country.length>60)return res.status(400).json({error:"Please complete the profile fields."});
  if(!req.body.accepted||!req.body.adultConfirmed)return res.status(400).json({error:"Confirm the adult requirement and accept the rules."});
- if(socketsByNick.has(nick))return res.status(409).json({error:"That nickname is already online. Please choose another."});\n if(q.ban.get(ipHash(req),now()))return res.status(403).json({error:"Access is temporarily restricted. Contact support if you believe this is a mistake."});
+ if(socketsByNick.has(nick))return res.status(409).json({error:"That nickname is already online. Please choose another."});
+ if(q.ban.get(ipHash(req),now()))return res.status(403).json({error:"Access is temporarily restricted. Contact support if you believe this is a mistake."});
  const token=tokenFor(nick,age,gender,country);
  res.json({token,profile:{nickname:nick,age,gender,country}});
 });
