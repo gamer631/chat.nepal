@@ -15,7 +15,8 @@ const SECRET=process.env.SESSION_SECRET||"";
 const IP_SECRET=process.env.IP_HASH_SECRET||"";
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||"";
 if(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}
-const rooms=["Lobby","Friendship","Music","Movies","Gaming","Travel"];
+const defaultRooms=["Lobby","Friendship","Music","Movies","Gaming","Travel"];
+let rooms=[];
 const dbPath=process.env.DB_PATH||path.join(__dirname,"data","chat.sqlite");
 require("fs").mkdirSync(path.dirname(dbPath),{recursive:true});
 const db=new Database(dbPath);
@@ -27,7 +28,11 @@ CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, room TEXT, sender TE
 CREATE TABLE IF NOT EXISTS blocks(owner TEXT, blocked TEXT, PRIMARY KEY(owner,blocked));
 CREATE TABLE IF NOT EXISTS filtered_words(word TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS admin_events(id INTEGER PRIMARY KEY, action TEXT, target TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
 `);
+for(const name of defaultRooms)db.prepare("INSERT OR IGNORE INTO rooms(name,created_at) VALUES(?,?)").run(name,Date.now());
+const refreshRooms=()=>{rooms=db.prepare("SELECT name FROM rooms ORDER BY created_at,name").all().map(x=>x.name)};
+refreshRooms();
 const q={
  ban:db.prepare("SELECT 1 FROM bans WHERE ip_hash=? AND expires_at>?"),
  addBan:db.prepare("INSERT INTO bans(ip_hash,reason,expires_at,created_at) VALUES(?,?,?,?)"),
@@ -65,6 +70,9 @@ app.post("/api/block",rate(20,60000),(req,res)=>{const u=verifyToken(req.body.to
 app.post("/api/admin/login",rate(6,60000),(req,res)=>{if(!ADMIN_PASSWORD||typeof req.body.password!=="string"||Buffer.byteLength(req.body.password)!==Buffer.byteLength(ADMIN_PASSWORD)||!crypto.timingSafeEqual(Buffer.from(req.body.password),Buffer.from(ADMIN_PASSWORD)))return res.status(401).json({error:"Invalid admin password."});const token=crypto.randomBytes(32).toString("hex");adminTokens.set(token,now()+2*60*60*1000);res.json({token});});
 const adminTokens=new Map();
 function admin(req,res,next){const t=(req.headers.authorization||"").replace(/^Bearer /,"");if(!adminTokens.has(t)||adminTokens.get(t)<now())return res.status(401).json({error:"Admin login required."});next()}
+app.get("/api/admin/rooms",admin,(req,res)=>res.json({rooms}));
+app.post("/api/admin/rooms",admin,(req,res)=>{const name=safe(req.body.name).slice(0,24);if(name.length<2||!/^[\\p{L}\\p{N} _-]+$/u.test(name))return res.status(400).json({error:"Room names must be 2–24 letters, numbers, spaces, _ or -."});try{db.prepare("INSERT INTO rooms(name,created_at) VALUES(?,?)").run(name,now());refreshRooms();res.json({ok:true,rooms})}catch{res.status(409).json({error:"That room already exists."})}});
+app.delete("/api/admin/rooms/:name",admin,(req,res)=>{const name=safe(req.params.name);if(name==="Lobby"||rooms.length<=1)return res.status(400).json({error:"Keep Lobby and at least one room."});db.prepare("DELETE FROM rooms WHERE name=?").run(name);refreshRooms();res.json({ok:true,rooms})});
 app.get("/api/admin/messages",admin,(req,res)=>res.json({messages:db.prepare("SELECT id,room,sender,body,created_at FROM messages ORDER BY id DESC LIMIT 100").all()}));
 app.delete("/api/admin/messages/:id",admin,(req,res)=>{db.prepare("DELETE FROM messages WHERE id=?").run(Number(req.params.id));db.prepare("INSERT INTO admin_events(action,target,created_at) VALUES('delete-message',?,?)").run(String(req.params.id),now());res.json({ok:true})});
 app.get("/api/admin/reports",admin,(req,res)=>res.json({reports:db.prepare("SELECT * FROM reports ORDER BY created_at DESC LIMIT 200").all()}));
