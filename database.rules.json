@@ -10,6 +10,7 @@
       }
     },
     "publicProfiles": {
+      ".indexOn": ["username"],
       ".read": "auth != null && query.orderByChild === 'username' && query.limitToLast <= 15",
       "$uid": {
         ".read": "auth != null",
