@@ -45,7 +45,7 @@
     },
     "privateChats": {
       "$chatId": {
-        ".read": "auth != null && data.child('members').child(auth.uid).val() === true",
+        ".read": "auth != null",
         ".write": "auth != null && !data.exists() && newData.child('members').child(auth.uid).val() === true && newData.child('members').hasChildren()",
         "members": { ".validate": "newData.hasChildren()" },
         "createdAt": { ".validate": "newData.isNumber()" }
