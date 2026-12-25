@@ -1,0 +1,19 @@
+services:
+  chat-nepal:
+    build: .
+    container_name: chat-nepal
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      DB_PATH: /data/chat.sqlite
+    ports:
+      - "3000:3000"
+    volumes:
+      - chat-nepal-data:/data
+    init: true
+
+volumes:
+  chat-nepal-data:
