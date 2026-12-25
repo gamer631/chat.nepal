@@ -50,7 +50,7 @@
     },
     "privateChats": {
       "$chatId": {
-        ".read": "auth != null",
+        ".read": "auth != null && (!data.exists() || data.child('members').child(auth.uid).val() === true)",
         ".write": "auth != null && !data.exists() && newData.child('members').child(auth.uid).val() === true && newData.child('members').hasChildren()",
         "members": {
           ".validate": "newData.hasChildren()"
@@ -58,8 +58,7 @@
         "createdAt": {
           ".validate": "newData.isNumber()"
         }
-      },
-      ".read": "auth != null && (!data.exists() || data.child('members').child(auth.uid).val() === true)"
+      }
     },
     "privateMessages": {
       "$chatId": {
