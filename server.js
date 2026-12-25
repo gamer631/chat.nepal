@@ -15,8 +15,9 @@ const SECRET=process.env.SESSION_SECRET||"";
 const IP_SECRET=process.env.IP_HASH_SECRET||"";
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||"";
 const rooms=["Lobby","Friendship","Music","Movies","Gaming","Travel"];
-const db=new Database(process.env.DB_PATH||path.join(__dirname,"data","chat.sqlite"));
-require("fs").mkdirSync(path.dirname(db.name),{recursive:true});
+const dbPath=process.env.DB_PATH||path.join(__dirname,"data","chat.sqlite");
+require("fs").mkdirSync(path.dirname(dbPath),{recursive:true});
+const db=new Database(dbPath);
 db.pragma("journal_mode = WAL");
 db.exec(`
 CREATE TABLE IF NOT EXISTS bans(id INTEGER PRIMARY KEY, ip_hash TEXT NOT NULL, reason TEXT, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
@@ -40,11 +41,11 @@ app.use(helmet({contentSecurityPolicy:{directives:{"default-src":["'self'"],"scr
 app.use(express.json({limit:"12kb"}));
 app.use(express.static(path.join(__dirname,"public"),{extensions:["html"]}));
 const now=()=>Date.now();
-const ipHash=req=>crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(String(req.ip||"unknown")).digest("hex");
+const ipHash=req=>crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(String(req.socket?.remoteAddress||"unknown")).digest("hex");
 const sign=data=>crypto.createHmac("sha256",SECRET||"development-only").update(data).digest("hex");
 const safe=s=>String(s||"").replace(/[<>\u0000-\u001f]/g,"").trim();
 const tokenFor=(nick,age,gender,country)=>{const payload=Buffer.from(JSON.stringify({nick,age,gender,country,exp:now()+12*60*60*1000})).toString("base64url");return payload+"."+sign(payload)};
-function verifyToken(token){try{const [p,s]=String(token||"").split(".");if(!p||!s||!crypto.timingSafeEqual(Buffer.from(s),Buffer.from(sign(p))))return null;const x=JSON.parse(Buffer.from(p,"base64url").toString());return x.exp>now()?x:null}catch{return null}}
+function verifyToken(token){try{const [p,s]=String(token||"").split(".");if(!p||!s||Buffer.byteLength(s)!==Buffer.byteLength(sign(p))||!crypto.timingSafeEqual(Buffer.from(s),Buffer.from(sign(p))))return null;const x=JSON.parse(Buffer.from(p,"base64url").toString());return x.exp>now()?x:null}catch{return null}}
 function rate(limit,windowMs){const hits=new Map();return(req,res,next)=>{const k=req.ip, t=now(),a=(hits.get(k)||[]).filter(v=>t-v<windowMs);if(a.length>=limit)return res.status(429).json({error:"Too many requests. Please wait."});a.push(t);hits.set(k,a);next()}}
 app.get("/api/rooms",(req,res)=>res.json({rooms}));
 app.post("/api/guest",rate(12,60000),(req,res)=>{
@@ -53,13 +54,13 @@ app.post("/api/guest",rate(12,60000),(req,res)=>{
  if(nick.length<2||nick.length>20||!/^[\p{L}\p{N}_ -]+$/u.test(nick))return res.status(400).json({error:"Choose a nickname of 2–20 letters, numbers, spaces, _ or -."});
  if(!["Woman","Man","Non-binary","Prefer not to say"].includes(gender)||country.length<2||country.length>60)return res.status(400).json({error:"Please complete the profile fields."});
  if(!req.body.accepted||!req.body.adultConfirmed)return res.status(400).json({error:"Confirm the adult requirement and accept the rules."});
- if(q.ban.get(ipHash(req),now()))return res.status(403).json({error:"Access is temporarily restricted. Contact support if you believe this is a mistake."});
+ if(socketsByNick.has(nick))return res.status(409).json({error:"That nickname is already online. Please choose another."});\n if(q.ban.get(ipHash(req),now()))return res.status(403).json({error:"Access is temporarily restricted. Contact support if you believe this is a mistake."});
  const token=tokenFor(nick,age,gender,country);
  res.json({token,profile:{nickname:nick,age,gender,country}});
 });
 app.post("/api/report",rate(8,60000),(req,res)=>{const u=verifyToken(req.body.token);if(!u)return res.status(401).json({error:"Please rejoin."});const target=safe(req.body.reported).slice(0,20),reason=safe(req.body.reason).slice(0,200),message=safe(req.body.message).slice(0,500);if(!target||!reason)return res.status(400).json({error:"Missing report details."});q.report.run(u.nick,target,safe(req.body.room),message,reason,now());res.json({ok:true});});
 app.post("/api/block",rate(20,60000),(req,res)=>{const u=verifyToken(req.body.token),target=safe(req.body.blocked).slice(0,20);if(!u)return res.status(401).json({error:"Please rejoin."});if(target&&target!==u.nick)q.block.run(u.nick,target);res.json({ok:true});});
-app.post("/api/admin/login",rate(6,60000),(req,res)=>{if(!ADMIN_PASSWORD||typeof req.body.password!=="string"||!crypto.timingSafeEqual(Buffer.from(req.body.password),Buffer.from(ADMIN_PASSWORD)))return res.status(401).json({error:"Invalid admin password."});const token=crypto.randomBytes(32).toString("hex");adminTokens.set(token,now()+2*60*60*1000);res.json({token});});
+app.post("/api/admin/login",rate(6,60000),(req,res)=>{if(!ADMIN_PASSWORD||typeof req.body.password!=="string"||Buffer.byteLength(req.body.password)!==Buffer.byteLength(ADMIN_PASSWORD)||!crypto.timingSafeEqual(Buffer.from(req.body.password),Buffer.from(ADMIN_PASSWORD)))return res.status(401).json({error:"Invalid admin password."});const token=crypto.randomBytes(32).toString("hex");adminTokens.set(token,now()+2*60*60*1000);res.json({token});});
 const adminTokens=new Map();
 function admin(req,res,next){const t=(req.headers.authorization||"").replace(/^Bearer /,"");if(!adminTokens.has(t)||adminTokens.get(t)<now())return res.status(401).json({error:"Admin login required."});next()}
 app.get("/api/admin/reports",admin,(req,res)=>res.json({reports:db.prepare("SELECT * FROM reports ORDER BY created_at DESC LIMIT 200").all()}));
@@ -70,12 +71,12 @@ app.delete("/api/admin/filter/:word",admin,(req,res)=>{db.prepare("DELETE FROM f
 app.get("/api/health",(req,res)=>res.json({ok:true}));
 const online=new Map(),socketsByNick=new Map();
 function broadcastUsers(){io.emit("users",Array.from(online.values()).map(({nickname,room,gender,country})=>({nickname,room,gender,country})))}
-io.use((socket,next)=>{const u=verifyToken(socket.handshake.auth?.token);if(!u)return next(new Error("Please join again."));const hash=crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(socket.handshake.address||"unknown").digest("hex");if(q.ban.get(hash,now()))return next(new Error("Temporarily banned."));socket.user=u;socket.ipHash=hash;next()});
+io.use((socket,next)=>{const u=verifyToken(socket.handshake.auth?.token);if(!u)return next(new Error("Please join again."));const hash=crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(socket.request.socket?.remoteAddress||"unknown").digest("hex");if(q.ban.get(hash,now()))return next(new Error("Temporarily banned."));socket.user=u;socket.ipHash=hash;next()});
 io.on("connection",socket=>{
  const u=socket.user;socket.nickname=u.nick;socket.join("Lobby");online.set(socket.id,{nickname:u.nick,room:"Lobby",gender:u.gender,country:u.country});socketsByNick.set(u.nick,{socket,ipHash:socket.ipHash});broadcastUsers();
  socket.emit("history",{room:"Lobby",messages:db.prepare("SELECT sender,body,created_at FROM messages WHERE room='Lobby' ORDER BY id DESC LIMIT 50").all().reverse()});
  socket.on("join-room",room=>{if(!rooms.includes(room))return;for(const r of rooms)socket.leave(r);socket.join(room);const p=online.get(socket.id);if(p){p.room=room;broadcastUsers()}socket.emit("history",{room,messages:db.prepare("SELECT sender,body,created_at FROM messages WHERE room=? ORDER BY id DESC LIMIT 50").all(room).reverse()})});
- socket.on("message",data=>{const room=safe(data?.room),body=safe(data?.body);if(!rooms.includes(room)||!body||body.length>1000)return;const blocked=q.isBlocked.get(u.nick,safe(data?.to||""));if(blocked)return;const words=q.words.all().map(x=>x.word);if(words.some(w=>new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(body)))return socket.emit("notice","Your message contains a filtered word.");if(/https?:\/\/|www\./i.test(body))return socket.emit("notice","Links are not allowed in chat.");const at=now();q.msg.run(room,u.nick,body,at);const payload={room,sender:u.nick,body,created_at:at};if(data.to){const recipient=socketsByNick.get(safe(data.to));if(recipient&&!q.isBlocked.get(data.to,u.nick))recipient.socket.emit("private-message",payload);socket.emit("private-message",payload)}else io.to(room).emit("message",payload)});
+ socket.on("message",data=>{const room=safe(data?.room),body=safe(data?.body);if(!rooms.includes(room)||!socket.rooms.has(room)||!body||body.length>1000)return;const blocked=q.isBlocked.get(u.nick,safe(data?.to||""));if(blocked)return;const words=q.words.all().map(x=>x.word);if(words.some(w=>new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(body)))return socket.emit("notice","Your message contains a filtered word.");if(/https?:\/\/|www\./i.test(body))return socket.emit("notice","Links are not allowed in chat.");const at=now();const payload={room,sender:u.nick,body,created_at:at};if(data.to){const target=safe(data.to);if(target===u.nick||q.isBlocked.get(u.nick,target)||q.isBlocked.get(target,u.nick))return;const recipient=socketsByNick.get(target);if(recipient){recipient.socket.emit("private-message",payload);socket.emit("private-message",payload)}}else{q.msg.run(room,u.nick,body,at);for(const [sid] of io.sockets.adapter.rooms.get(room)||[]){const peer=io.sockets.sockets.get(sid);if(peer&&!q.isBlocked.get(peer.user.nick,u.nick))peer.emit("message",payload)}}});
  socket.on("typing",room=>{if(rooms.includes(room))socket.to(room).emit("typing",{nickname:u.nick,room})});
  socket.on("disconnect",()=>{online.delete(socket.id);if(socketsByNick.get(u.nick)?.socket.id===socket.id)socketsByNick.delete(u.nick);broadcastUsers()});
 });
