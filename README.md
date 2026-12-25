@@ -5,9 +5,9 @@ Adults-only guest chat community with six rooms: Lobby, Friendship, Music, Movie
 ## Features
 - Guest joining without email registration (self-declared 18+ confirmation).
 - Unique-in-session nickname profile fields and six live rooms.
-- Socket.IO public chat, direct messages, typing indicator and online-user list/search.
-- Basic link and configurable word filtering, rate limits, HTML escaping in the browser, reports and blocking API.
-- Admin password login, report review/close, recent public-message deletion, temporary online-user IP bans and filtered-word management APIs, with a protected moderator console.
+- Socket.IO public chat, direct messages, typing indicator, online-user list/search, unread room counters and sound alerts.
+- Basic link and configurable word filtering, rate limits, HTML escaping in the browser, local mute, persistent block and message reporting.
+- Admin password login, report review/close, kick/temporary IP ban, public-message deletion, room management and filtered-word management, with a protected moderator console.
 - SQLite persistence for messages, reports, bans, blocks, filter words and admin events.
 - Message retention cleanup, privacy/safety/rules/FAQ/contact/terms/cookies pages, sitemap and robots.
 - Responsive dark/light interface.
