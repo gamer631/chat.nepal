@@ -84,6 +84,7 @@ app.post("/api/admin/ban",admin,(req,res)=>{const nick=safe(req.body.nickname).s
 app.get("/api/admin/filter",admin,(req,res)=>res.json({words:q.words.all().map(x=>x.word)}));
 app.post("/api/admin/filter",admin,(req,res)=>{const word=safe(req.body.word).toLowerCase().slice(0,50);if(word.length<2)return res.status(400).json({error:"Word must be at least 2 characters."});db.prepare("INSERT OR IGNORE INTO filtered_words(word) VALUES(?)").run(word);res.json({ok:true})});
 app.delete("/api/admin/filter/:word",admin,(req,res)=>{db.prepare("DELETE FROM filtered_words WHERE word=?").run(safe(req.params.word).toLowerCase());res.json({ok:true})});
+app.get("/api/admin/events",admin,(req,res)=>res.json({events:db.prepare("SELECT id,action,target,created_at FROM admin_events ORDER BY id DESC LIMIT 100").all()}));
 app.get("/api/health",(req,res)=>{try{db.prepare("SELECT 1").get();res.json({ok:true,service:"chat-nepal"})}catch{res.status(503).json({ok:false})}});
 app.use((req,res)=>res.status(404).sendFile(path.join(__dirname,"public","404.html")));
 const online=new Map(),socketsByNick=new Map();
@@ -98,4 +99,7 @@ io.on("connection",socket=>{
  socket.on("disconnect",()=>{online.delete(socket.id);if(socketsByNick.get(u.nick)?.socket.id===socket.id)socketsByNick.delete(u.nick);broadcastUsers()});
 });
 setInterval(()=>{const days=Math.max(1,Math.min(90,Number(process.env.MESSAGE_RETENTION_DAYS)||7));db.prepare("DELETE FROM messages WHERE created_at<?").run(now()-days*86400000);db.prepare("DELETE FROM bans WHERE expires_at<?").run(now());for(const [k,v] of adminTokens)if(v<now())adminTokens.delete(k)},60*60*1000).unref();
+function shutdown(){const force=setTimeout(()=>process.exit(1),10000);force.unref();io.close(()=>{try{db.close()}catch{}clearTimeout(force);process.exit(0)})}
+process.once("SIGTERM",shutdown);
+process.once("SIGINT",shutdown);
 server.listen(PORT,()=>console.log("Chat.Nepal listening on "+PORT));
