@@ -9,7 +9,7 @@ const {Server}=require("socket.io");
 
 const app=express();
 const server=http.createServer(app);
-const io=new Server(server,{cors:{origin:false},maxHttpBufferSize:16_000});
+const io=new Server(server,{cors:{origin:false},maxHttpBufferSize:16_000,allowRequest:(req,cb)=>{const origin=req.headers.origin;let allowed=!origin;if(origin){try{allowed=process.env.SITE_URL?new URL(origin).origin===new URL(process.env.SITE_URL).origin:new URL(origin).host===req.headers.host}catch{allowed=false}}cb(allowed?null:"Origin not allowed",allowed)}});
 const PORT=Number(process.env.PORT||3000);
 const SECRET=process.env.SESSION_SECRET||"";
 const IP_SECRET=process.env.IP_HASH_SECRET||"";
@@ -83,6 +83,7 @@ app.get("/api/admin/filter",admin,(req,res)=>res.json({words:q.words.all().map(x
 app.post("/api/admin/filter",admin,(req,res)=>{const word=safe(req.body.word).toLowerCase().slice(0,50);if(word.length<2)return res.status(400).json({error:"Word must be at least 2 characters."});db.prepare("INSERT OR IGNORE INTO filtered_words(word) VALUES(?)").run(word);res.json({ok:true})});
 app.delete("/api/admin/filter/:word",admin,(req,res)=>{db.prepare("DELETE FROM filtered_words WHERE word=?").run(safe(req.params.word).toLowerCase());res.json({ok:true})});
 app.get("/api/health",(req,res)=>res.json({ok:true}));
+app.use((req,res)=>res.status(404).sendFile(path.join(__dirname,"public","404.html")));
 const online=new Map(),socketsByNick=new Map();
 function broadcastUsers(){io.emit("users",Array.from(online.values()).map(({nickname,room,gender,country})=>({nickname,room,gender,country})))}
 io.use((socket,next)=>{const u=verifyToken(socket.handshake.auth?.token);if(!u)return next(new Error("Please join again."));const hash=crypto.createHmac("sha256",IP_SECRET||SECRET||"development-only").update(socket.request.socket?.remoteAddress||"unknown").digest("hex");if(q.ban.get(hash,now()))return next(new Error("Temporarily banned."));socket.user=u;socket.ipHash=hash;next()});
