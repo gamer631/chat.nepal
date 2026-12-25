@@ -30,8 +30,8 @@ CREATE TABLE IF NOT EXISTS filtered_words(word TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS admin_events(id INTEGER PRIMARY KEY, action TEXT, target TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
 `);
-for(const name of defaultRooms)db.prepare("INSERT OR IGNORE INTO rooms(name,created_at) VALUES(?,?)").run(name,Date.now());
-const refreshRooms=()=>{rooms=db.prepare("SELECT name FROM rooms ORDER BY created_at,name").all().map(x=>x.name)};
+if(db.prepare("SELECT COUNT(*) AS n FROM rooms").get().n===0)for(const name of defaultRooms)db.prepare("INSERT INTO rooms(name,created_at) VALUES(?,?)").run(name,Date.now());
+const refreshRooms=()=>{rooms=db.prepare("SELECT name FROM rooms ORDER BY rowid").all().map(x=>x.name)};
 refreshRooms();
 const q={
  ban:db.prepare("SELECT 1 FROM bans WHERE ip_hash=? AND expires_at>?"),
