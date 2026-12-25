@@ -13,7 +13,8 @@ const io=new Server(server,{cors:{origin:false},maxHttpBufferSize:16_000});
 const PORT=Number(process.env.PORT||3000);
 const SECRET=process.env.SESSION_SECRET||"";
 const IP_SECRET=process.env.IP_HASH_SECRET||"";
-const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||"";\nif(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}
+const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||"";
+if(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}\nif(process.env.NODE_ENV==="production"&&(!SECRET||SECRET.length<32||!IP_SECRET||IP_SECRET.length<32||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<16)){throw new Error("Production requires SESSION_SECRET and IP_HASH_SECRET (32+ chars) and ADMIN_PASSWORD (16+ chars).");}
 const rooms=["Lobby","Friendship","Music","Movies","Gaming","Travel"];
 const dbPath=process.env.DB_PATH||path.join(__dirname,"data","chat.sqlite");
 require("fs").mkdirSync(path.dirname(dbPath),{recursive:true});
