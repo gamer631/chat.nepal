@@ -14,7 +14,7 @@
       "$uid": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['uid','username','displayName','country','createdAt']) && newData.child('uid').val() === $uid && newData.child('username').isString() && newData.child('displayName').isString() && newData.child('displayName').val().length <= 32 && newData.child('country').isString() && newData.child('country').val().length <= 60"
+        ".validate": "newData.hasChildren(['uid','username','displayName','country','createdAt']) && newData.child('uid').val() === $uid && newData.child('username').isString() && (!data.exists() || newData.child('username').val() === data.child('username').val()) && newData.child('displayName').isString() && newData.child('displayName').val().length <= 32 && newData.child('country').isString() && newData.child('country').val().length <= 60"
       }
     },
     "users": {
