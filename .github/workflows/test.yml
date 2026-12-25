@@ -13,4 +13,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: node --input-type=module --check < public/app.js
+      - run: node --input-type=module --check < public/admin.js
+      - run: node --input-type=module --check < public/firebase-config.js
       - run: npm test

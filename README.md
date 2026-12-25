@@ -1,65 +1,39 @@
 # Chat.Nepal
 
-Adults-only guest chat community with six rooms: Lobby, Friendship, Music, Movies, Gaming and Travel.
+A login-based community messaging website. The Firebase implementation is on the `firebase-chat-platform` branch; the original Node.js/Express/Socket.IO/SQLite app remains on `main`.
 
-## Features
-- Guest joining without email registration (self-declared 18+ confirmation).
-- Unique-in-session nickname profile fields and six live rooms.
-- Socket.IO public chat, direct messages, typing indicator, online-user list/search, unread room counters and sound alerts.
-- Basic link and configurable word filtering, rate limits, HTML escaping in the browser, local mute, persistent block and message reporting.
-- Admin password login, report review/close, kick/temporary IP ban, public-message deletion, room management and filtered-word management, with a protected moderator console.
-- SQLite persistence for messages, reports, bans, blocks, filter words and admin events.
-- Message retention cleanup, privacy/safety/rules/FAQ/contact/terms/cookies pages, sitemap and robots.
-- Responsive dark/light interface.
+## Firebase version features
+- Email/password registration and login, Google sign-in and password-reset email.
+- Unique usernames, display names and optional country profiles.
+- Six public real-time rooms: Lobby, Friendship, Music, Movies, Gaming and Travel.
+- One-to-one private conversations with persistent message history.
+- Online presence, people search, recent DM list, message pagination (latest 50).
+- Block and report actions, moderator report review and account bans.
+- Responsive mobile/desktop layout, dark/light themes, safety/legal pages and optional AdSense placement (disabled until approval).
 
-## Requirements
-Node.js 20+ and npm.
+## Free Firebase setup
+Follow **[FIREBASE_SETUP.md](FIREBASE_SETUP.md)**. Create a Firebase project on the Spark plan, enable Email/Password and Google Authentication, create Realtime Database, paste the web config into `public/firebase-config.js`, then run:
 
-## Run locally
-1. Copy `.env.example` to `.env`.
-2. Set long random values for `SESSION_SECRET`, `IP_HASH_SECRET` and `ADMIN_PASSWORD`.
-3. Install dependencies: `npm install`.
-4. Start: `npm start`.
-5. Open http://localhost:3000.
+```powershell
+npm install -g firebase-tools
+firebase login
+firebase use --add
+firebase deploy --only database
+firebase deploy --only hosting
+```
 
-The SQLite database is created in `data/chat.sqlite`. Set `DB_PATH` to use another persistent disk path.
+Firebase Hosting provides an HTTPS `web.app` subdomain at no charge within its free quota.
 
-## Deploy with Docker
+## Important capacity limits
+Realtime Database Spark currently allows up to 100 simultaneous connections, 1 GB stored data and 10 GB monthly downloads. The product target of 10,000 means registered accounts over time, not 10,000 concurrent connections. Capacity depends on active users and message/download volume. Monitor quotas in Firebase Console; the free plan is not unlimited.
 
-1. Install Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux).
-2. Copy `.env.example` to `.env`.
-3. Set unique random values for `SESSION_SECRET` and `IP_HASH_SECRET` (at least 32 characters each), and a strong `ADMIN_PASSWORD` (at least 16 characters).
-4. Set `SITE_URL` to the exact public origin, including `https://` and no path (for example, `https://chat.example.com`).
-5. Run `docker compose up -d --build`.
-6. Open `http://localhost:3000` and check `/api/health`.
+## Security and limitations
+- Database rules restrict access to account-owned data, public rooms, bounded message queries and member-only private messages.
+- Moderators are provisioned manually by the project owner in Firebase Realtime Database under `admins/{AUTH_UID}: true`.
+- Age is self-declared (18+), not verified. Messages are not end-to-end encrypted.
+- This Spark/client-only release does not include Cloud Functions, server-side rate limiting, automated content moderation, automatic data retention cleanup, file uploads, push notifications or email-verification enforcement.
+- AdSense is off by default. Approval, eligibility and revenue are not guaranteed. Publish a real support email and ensure the site complies with Google's policies before applying.
+- Do not add billing or paid Firebase products unless you intentionally choose to.
 
-Docker Compose stores SQLite data in the named `chat-nepal-data` volume. Back up this volume regularly. Put the service behind a TLS reverse proxy before exposing it publicly. Set `TRUST_PROXY` to the exact number of trusted proxy hops only after confirming your hosting topology. Do not expose the container directly to the public internet without HTTPS.
-
-## Deploy on a Node.js host
-
-Use a Node.js 20+ host with persistent disk storage. Set all environment variables in the host dashboard. Set `NODE_ENV=production`, `SITE_URL`, and configure `TRUST_PROXY` to the exact number of trusted reverse-proxy hops used by your host (do not guess). Enable HTTPS at the host or reverse proxy. Keep the database directory on persistent storage and back it up.
-
-## Admin API
-POST `/api/admin/login` with JSON `{"password":"..." }` to receive a short-lived bearer token. Use that token for:
-- GET `/api/admin/reports`
-- GET `/api/admin/messages`
-- DELETE `/api/admin/messages/:id`
-- POST `/api/admin/reports/:id/close`
-- POST `/api/admin/kick` with `nickname`
-- POST `/api/admin/ban` with `nickname`, `minutes`, `reason`
-- GET/POST `/api/admin/rooms` and DELETE `/api/admin/rooms/:name`
-- POST `/api/admin/filter` with `word`
-- DELETE `/api/admin/filter/:word`
-
-Do not expose the admin password in client-side code. Open `/admin.html` for the visual moderator console. Keep the URL and password restricted to trusted moderators.
-
-## Important security and product limitations
-- Age is self-declared, not independently verified. Do not advertise verified age assurance.
-- This is not end-to-end encrypted. Moderators/server operators can access stored messages.
-- IP bans use keyed hashes rather than storing raw IP addresses. Configure proxy trust correctly.
-- The word/link filter is a basic abuse reduction layer, not a complete moderation solution. Moderators still need an active response process.
-- Direct messages currently use live socket delivery; they are not persisted as private history.
-- A deployment needs HTTPS, persistent storage, backups, monitoring, a real support contact and a moderation response process before public launch.
-
-## Tests
-Run `npm test`. The test suite includes a local guest-join integration check; complete broader socket/browser/load testing before public production use.
+## Original server version
+The original SQLite implementation remains on `main` with its existing Docker/Node setup and tests. It can be run locally with `npm install` and `npm start`.
