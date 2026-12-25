@@ -1,0 +1,3 @@
+const test=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs");const path=require("node:path");
+test("required public pages exist",()=>{for(const f of ["index.html","rules.html","safety.html","privacy.html","terms.html","faq.html","contact.html","cookies.html"])assert.ok(fs.existsSync(path.join(__dirname,"..","public",f)),f+" missing")});
+test("guest endpoint and safety middleware are present",()=>{const s=fs.readFileSync(path.join(__dirname,"..","server.js"),"utf8");assert.match(s,/app\.post\("\/api\/guest"/);assert.match(s,/age<18/);assert.match(s,/helmet/);assert.match(s,/MESSAGE_RETENTION_DAYS/)});
