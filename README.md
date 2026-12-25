@@ -7,7 +7,7 @@ Adults-only guest chat community with six rooms: Lobby, Friendship, Music, Movie
 - Unique-in-session nickname profile fields and six live rooms.
 - Socket.IO public chat, direct messages, typing indicator and online-user list/search.
 - Basic link and configurable word filtering, rate limits, HTML escaping in the browser, reports and blocking API.
-- Admin password login, report review/close, temporary online-user IP bans and filtered-word management APIs.
+- Admin password login, report review/close, recent public-message deletion, temporary online-user IP bans and filtered-word management APIs, with a protected moderator console.
 - SQLite persistence for messages, reports, bans, blocks, filter words and admin events.
 - Message retention cleanup, privacy/safety/rules/FAQ/contact/terms/cookies pages, sitemap and robots.
 - Responsive dark/light interface.
@@ -30,12 +30,14 @@ Use a Node.js host with persistent disk storage. Set all environment variables i
 ## Admin API
 POST `/api/admin/login` with JSON `{"password":"..." }` to receive a short-lived bearer token. Use that token for:
 - GET `/api/admin/reports`
+- GET `/api/admin/messages`
+- DELETE `/api/admin/messages/:id`
 - POST `/api/admin/reports/:id/close`
 - POST `/api/admin/ban` with `nickname`, `minutes`, `reason`
 - POST `/api/admin/filter` with `word`
 - DELETE `/api/admin/filter/:word`
 
-Do not expose the admin password in client-side code. Admin tools are API endpoints; a full visual admin dashboard is a future enhancement.
+Do not expose the admin password in client-side code. Open `/admin.html` for the visual moderator console. Keep the URL and password restricted to trusted moderators.
 
 ## Important security and product limitations
 - Age is self-declared, not independently verified. Do not advertise verified age assurance.
@@ -46,4 +48,4 @@ Do not expose the admin password in client-side code. Admin tools are API endpoi
 - A deployment needs HTTPS, persistent storage, backups, monitoring, a real support contact and a moderation response process before public launch.
 
 ## Tests
-Run `npm test`. Add integration tests against a running instance before public production use.
+Run `npm test`. The test suite includes a local guest-join integration check; complete broader socket/browser/load testing before public production use.
