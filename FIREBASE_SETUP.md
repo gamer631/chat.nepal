@@ -10,9 +10,12 @@ The `firebase-chat-platform` branch adds a Firebase client application while kee
 5. Go to **Project settings → General → Your apps**, register a Web app and copy its config.
 
 ## Configure this repository
-Edit `public/firebase-config.js`. Replace all placeholder values with your Firebase web app config. Use the exact Realtime Database URL displayed in the console. The web config is public by design; never put service-account credentials or private keys in it.
+The Firebase project ID and auth domain are prefilled in `public/firebase-config.js`. Replace the remaining placeholders with the values from your Firebase Web App config. Use the exact Realtime Database URL displayed in the console. The web config is public by design; never put service-account credentials or private keys in it.
 
-## Deploy rules and hosting
+## Automatic GitHub deployment
+The branch includes `.github/workflows/firebase-deploy.yml`. After merging the branch into `main`, add a Firebase service-account JSON key as a GitHub Actions repository secret named `FIREBASE_SERVICE_ACCOUNT_CHAT_NEPAL_7F61E` (Settings → Secrets and variables → Actions → New repository secret). Do not commit the JSON key or paste it into chat. The service account needs permission to deploy Firebase Hosting and Realtime Database rules. Then run the **Deploy Chat.Nepal to Firebase Hosting** workflow manually, or push a relevant change to `main`.
+
+## Manual deployment
 Install Firebase CLI on your computer:
 ```powershell
 npm install -g firebase-tools
