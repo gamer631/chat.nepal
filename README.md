@@ -24,8 +24,20 @@ Node.js 20+ and npm.
 
 The SQLite database is created in `data/chat.sqlite`. Set `DB_PATH` to use another persistent disk path.
 
-## Deploy
-Use a Node.js host with persistent disk storage. Set all environment variables in the host dashboard. Set `NODE_ENV=production`, `SITE_URL`, and configure `TRUST_PROXY` to the exact number of trusted reverse-proxy hops used by your host (do not guess). Enable HTTPS at the host or reverse proxy. Keep the database directory on persistent storage and back it up.
+## Deploy with Docker
+
+1. Install Docker Desktop (Windows/macOS) or Docker Engine + Compose (Linux).
+2. Copy `.env.example` to `.env`.
+3. Set unique random values for `SESSION_SECRET` and `IP_HASH_SECRET` (at least 32 characters each), and a strong `ADMIN_PASSWORD` (at least 16 characters).
+4. Set `SITE_URL` to the exact public origin, including `https://` and no path (for example, `https://chat.example.com`).
+5. Run `docker compose up -d --build`.
+6. Open `http://localhost:3000` and check `/api/health`.
+
+Docker Compose stores SQLite data in the named `chat-nepal-data` volume. Back up this volume regularly. Put the service behind a TLS reverse proxy before exposing it publicly. Set `TRUST_PROXY` to the exact number of trusted proxy hops only after confirming your hosting topology. Do not expose the container directly to the public internet without HTTPS.
+
+## Deploy on a Node.js host
+
+Use a Node.js 20+ host with persistent disk storage. Set all environment variables in the host dashboard. Set `NODE_ENV=production`, `SITE_URL`, and configure `TRUST_PROXY` to the exact number of trusted reverse-proxy hops used by your host (do not guess). Enable HTTPS at the host or reverse proxy. Keep the database directory on persistent storage and back it up.
 
 ## Admin API
 POST `/api/admin/login` with JSON `{"password":"..." }` to receive a short-lived bearer token. Use that token for:
@@ -45,7 +57,7 @@ Do not expose the admin password in client-side code. Open `/admin.html` for the
 - Age is self-declared, not independently verified. Do not advertise verified age assurance.
 - This is not end-to-end encrypted. Moderators/server operators can access stored messages.
 - IP bans use keyed hashes rather than storing raw IP addresses. Configure proxy trust correctly.
-- The word/link filter is a basic abuse reduction layer, not a complete moderation solution.
+- The word/link filter is a basic abuse reduction layer, not a complete moderation solution. Moderators still need an active response process.
 - Direct messages currently use live socket delivery; they are not persisted as private history.
 - A deployment needs HTTPS, persistent storage, backups, monitoring, a real support contact and a moderation response process before public launch.
 
