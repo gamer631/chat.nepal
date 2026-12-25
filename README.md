@@ -33,7 +33,9 @@ POST `/api/admin/login` with JSON `{"password":"..." }` to receive a short-lived
 - GET `/api/admin/messages`
 - DELETE `/api/admin/messages/:id`
 - POST `/api/admin/reports/:id/close`
+- POST `/api/admin/kick` with `nickname`
 - POST `/api/admin/ban` with `nickname`, `minutes`, `reason`
+- GET/POST `/api/admin/rooms` and DELETE `/api/admin/rooms/:name`
 - POST `/api/admin/filter` with `word`
 - DELETE `/api/admin/filter/:word`
 
