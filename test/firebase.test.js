@@ -10,7 +10,7 @@ test("Firebase hosting and database rules are configured",()=>{
  assert.equal(cfg.database.rules,"database.rules.json");
  assert.equal(rules.rules.roomMessages.$room[".read"].includes("query.limitToLast <= 50"),true);
  assert.ok(rules.rules.privateMessages);
- assert.ok(rules.rules.privateChats[".read"].includes("data.child('members').child(auth.uid)"), "private chat reads must require membership");
+ assert.ok(rules.rules.privateChats["$chatId"][".read"].includes("data.child('members').child(auth.uid)"), "private chat reads must require membership at each chat");
 });
 test("Firebase web app contains authentication and chat entry points",()=>{
  const html=fs.readFileSync(path.join(root,"public","index.html"),"utf8");
